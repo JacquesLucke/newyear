@@ -6,7 +6,7 @@
     <title>Silvester-Countdown</title>
     <meta
       name="claude:search"
-      content="A German New Year's Eve countdown for children, made to run full screen on a tablet or laptop. Big digits show hours, minutes and seconds, and the same number of flames, balloons and stars appears below each one. Along the bottom, a snowman waddles along a snowy path to a gate with the new year, past one lantern per hour, which is lit by a flame that flies down from the hours, with fireworks at midnight. Also: Silvester countdown, New Year timer."
+      content="A German New Year's Eve countdown for children, made to run full screen on a tablet or laptop. Big digits show hours, minutes and seconds, and the same number of flames, snowballs and stars appears below each one. Along the bottom, a snowman waddles along a snowy path to a gate with the new year, past one lantern per hour, which is lit by a flame that flies down from the hours, with fireworks at midnight. Also: Silvester countdown, New Year timer."
     />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -144,13 +144,13 @@
       }
       .peek {
         transform: translateX(26px) rotate(-16deg);
-        animation: peek 9s ease-in-out both;
+        animation: peek 5s ease-in-out both;
       }
       .peek-hand {
-        animation: hold 9s ease-in-out both;
+        animation: hold 5s ease-in-out both;
       }
       .peek .eyes {
-        animation: look 9s ease-in-out both;
+        animation: look 5s ease-in-out both;
       }
       @keyframes peek {
         0%,
@@ -277,7 +277,7 @@
         --c: var(--h);
       }
       #M {
-        --c: var(--m);
+        --c: var(--ink);
       }
       #S {
         --c: var(--s);
@@ -336,29 +336,25 @@
         animation: goout 0.92s;
       }
 
-      /* ---------- Hour: flame flies into the lantern (see flyToLantern) ---------- */
-      .flame {
+      /* ---------- Hour: flame flies into the lantern. Minute: snowball bursts into a snowfall ---------- */
+      .snowfall {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .flame,
+      .snowball {
         position: fixed;
         z-index: 3;
         overflow: visible;
         pointer-events: none;
       }
 
-      /* ---------- Minute: balloon flies away ---------- */
       #H svg.bye,
       #M svg.bye {
         transition: none;
-      }
-      .flyer {
-        position: fixed;
-        z-index: 3;
-        overflow: visible;
-        pointer-events: none;
-        animation:
-          rise 3s ease-in forwards,
-          grow 0.5s ease-out forwards,
-          swing 0.8s -0.4s ease-in-out infinite alternate,
-          fade 0.7s 2.3s forwards;
       }
 
       @keyframes goout {
@@ -375,33 +371,6 @@
         100% {
           opacity: 0.13;
           transform: scale(0.72) rotate(72deg);
-        }
-      }
-
-      /* The rise is a single movement, so the balloon never slows down on the way */
-      @keyframes rise {
-        to {
-          transform: translateY(-80vh);
-        }
-      }
-      @keyframes swing {
-        from {
-          translate: -5px;
-          rotate: -5deg;
-        }
-        to {
-          translate: 5px;
-          rotate: 5deg;
-        }
-      }
-      @keyframes grow {
-        to {
-          scale: 1.3;
-        }
-      }
-      @keyframes fade {
-        to {
-          opacity: 0;
         }
       }
 
@@ -614,12 +583,9 @@
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <symbol id="balloon" viewBox="3 1 34 38">
-        <path d="M20 29q-4 4 0 9" fill="none" stroke="#f4fbf8" stroke-width="1.6" stroke-linecap="round" />
-        <path d="M20 2c8 0 12 6 12 12 0 8-7 14-12 14S8 22 8 14C8 8 12 2 20 2z" fill="#ffd257" />
-        <path d="M24 2.7c5 1.5 8 6.3 8 11.3 0 8-7 14-12 14 6-5 9-15 4-25.3z" fill="#f2ab3c" />
-        <path d="M17 31l3-4 3 4z" fill="#f2ab3c" />
-        <ellipse cx="14.5" cy="9.5" rx="2" ry="3.5" transform="rotate(25 14.5 9.5)" fill="#fff6d2" />
+      <symbol id="snowball" viewBox="0 0 40 40">
+        <circle cx="20" cy="20" r="15" fill="#f4fbf8" />
+        <path d="M34.700 17A15 15 0 0 1 7 27.5Q27 33 34.700 17z" fill="#bfdde3" />
       </symbol>
       <symbol id="flame" viewBox="0 0 40 40">
         <path
@@ -780,18 +746,99 @@
         /* ---------- Pictures: always exactly as many as the number ---------- */
         const units = {
           H: { pic: '<use href="#flame"/>' },
-          M: { pic: '<use href="#balloon"/>' },
+          M: { pic: '<use href="#snowball"/>' },
           S: { pic: '<use href="#star"/>' },
         };
 
-        // A copy flies away, so the greyed-out balloon is visible underneath right away
-        function flyAway(cell) {
+        // A copy of the picture that can move across the screen; the greyed-out one stays in its place
+        function flyingCopy(cell, name) {
           const b = cell.getBoundingClientRect();
           const copy = cell.cloneNode(true);
-          copy.setAttribute('class', 'flyer');
+          copy.setAttribute('class', name);
           copy.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
-          copy.onanimationend = (e) => e.animationName === 'rise' && copy.remove();
           document.body.append(copy);
+          return copy;
+        }
+
+        // The snowball of the minute that just ended hops up, swells and bursts into a short snowfall
+        function burstSnowball(cell) {
+          const b = cell.getBoundingClientRect();
+          const x = b.left + b.width / 2;
+          const start = b.top + b.height / 2;
+          const y = Math.max(innerHeight * 0.1, start - innerHeight * 0.2);
+          const copy = flyingCopy(cell, 'snowball');
+          const steps = Array.from({ length: 61 }, (_, i) => {
+            const t = i / 60;
+            const rise = (y - start) * (1 - (1 - t) ** 2);
+            return { transform: `translateY(${rise}px) scale(${1 + 1.2 * t ** 3}) rotate(${90 * t}deg)` };
+          });
+          copy.animate(steps, { duration: 1000, fill: 'forwards' }).onfinish = () => {
+            snowfall(x, y, b.width);
+            copy.animate(
+              [
+                { transform: `translateY(${y - start}px) scale(2.2)`, opacity: 1 },
+                { transform: `translateY(${y - start}px) scale(3.6)`, opacity: 0 },
+              ],
+              { duration: 220, easing: 'ease-out', fill: 'forwards' },
+            ).onfinish = () => copy.remove();
+          };
+        }
+
+        // Flakes shoot out from one point, are slowed down by the air and drift down to the snow.
+        // Every frame is calculated from the elapsed time, so the movement has no steps.
+        function snowfall(x, y, size) {
+          const sky = document.createElement('canvas');
+          const sharp = Math.min(devicePixelRatio || 1, 2);
+          sky.className = 'snowfall';
+          sky.width = innerWidth * sharp;
+          sky.height = innerHeight * sharp;
+          $('#count').before(sky); // behind the numbers, so they stay easy to read
+          const g = sky.getContext('2d');
+          g.scale(sharp, sharp);
+          g.fillStyle = '#f4fbf8';
+          const random = (from, to) => from + Math.random() * (to - from);
+          const count = 90;
+          const flakes = Array.from({ length: count }, (_, n) => {
+            const goal = ((n + Math.random()) / count) * innerWidth; // evenly spread, never in clumps
+            const ground = path.snowAt(goal) + random(-4, 14);
+            const up = random(-0.24, 0.2) * innerHeight;
+            const near = Math.random(); // near flakes are bigger and fall faster
+            return {
+              out: goal - x,
+              up,
+              ground,
+              speed: (ground - y - up) / (7.5 - 2.5 * near),
+              radius: size * (0.07 + 0.11 * near),
+              sway: random(6, 18),
+              pace: random(0.8, 1.6),
+              phase: random(0, 6.3),
+            };
+          });
+          const begin = performance.now();
+          (function frame(now) {
+            const t = Math.max(0, now - begin) / 1000;
+            const slowed = 1 - Math.exp(-2.6 * t); // 0 at the burst, close to 1 once the air has slowed it
+            let moving = false;
+            g.clearRect(0, 0, innerWidth, innerHeight);
+            for (const f of flakes) {
+              const fallen = y + f.up * slowed + f.speed * (t - slowed / 2.6);
+              const landed = Math.max(0, fallen - f.ground) / f.speed; // seconds since it reached the snow
+              if (landed > 0.6) continue;
+              moving = true;
+              g.globalAlpha = 1 - landed / 0.6;
+              g.beginPath();
+              g.arc(
+                x + f.out * slowed + f.sway * slowed * Math.sin(f.pace * t + f.phase),
+                Math.min(fallen, f.ground),
+                f.radius,
+                0,
+                7,
+              );
+              g.fill();
+            }
+            if (moving) requestAnimationFrame(frame);
+            else sky.remove();
+          })(begin);
         }
 
         // The flame of the hour that just ended flies into its lantern and lights it
@@ -800,16 +847,13 @@
           if (!lamp) return;
           const from = cell.getBoundingClientRect();
           const to = lamp.getBoundingClientRect();
-          const copy = cell.cloneNode(true);
-          copy.setAttribute('class', 'flame');
-          copy.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px`;
-          document.body.append(copy);
+          const copy = flyingCopy(cell, 'flame');
           const dx = to.left + to.width / 2 - (from.left + from.width / 2);
           const dy = to.top + to.height / 2 - (from.top + from.height / 2);
           const end = to.height / from.height;
           // One smooth curve: up a little, growing, then down into the lantern
-          const steps = Array.from({ length: 41 }, (_, i) => {
-            const t = i / 40;
+          const steps = Array.from({ length: 169 }, (_, i) => {
+            const t = i / 168;
             const x = dx * t * t * (3 - 2 * t);
             const y = dy * t * t * t - innerHeight * 0.3 * t * (1 - t) ** 2;
             const size = 1 + (end - 1) * t ** 3 + 3 * t * (1 - t) ** 2;
@@ -835,7 +879,7 @@
               (_, i) => `<svg viewBox="0 0 40 40" style="--i:${i}">${u.pic}</svg>`,
             ).join('');
           }
-          if (id === 'M' && u.n === n + 1 && !calm) flyAway(grid.children[n]);
+          if (id === 'M' && u.n === n + 1 && !calm) burstSnowball(grid.children[n]);
           if (id === 'H' && u.n === n + 1 && !calm) flyToLantern(grid.children[n], n + 1);
           [...grid.children].forEach((el, i) => {
             el.classList.toggle('on', i < n);
@@ -979,7 +1023,7 @@
           const days = Math.floor(left / 86400);
           $('#days').hidden = !days;
           $('#days').textContent = text.days(days);
-          // wait a few seconds so the last flame / last balloon can still be seen
+          // wait a few seconds so the last flame / last snowball can still be seen
           const phase = left <= 10 ? 'ten' : left < 57 ? 'sec' : left < 3596 ? 'min' : 'all';
           const old = document.body.dataset.phase;
           const animateChange = old && old !== phase && !calm && !document.hidden ? rememberLayout() : null;
@@ -1174,7 +1218,8 @@
               <path d="M-40 0V-78H-26V0zM26 0V-78H40V0z" fill="#b3473f"/>
               <circle class="peek-hand" cx="26" cy="-19" r="4" fill="#ffd257"/>
               <rect x="-46" y="-108" width="92" height="32" rx="7" fill="#ff7f6b"/>
-              <path d="M-49 -106Q-46 -114 -38 -113H38Q46 -114 49 -106Q36 -101 24 -105T0 -104T-24 -105T-49 -106z" fill="#f4fbf8"/>
+              <path d="M-47.5 -100C-48.5 -109 -45 -113 -38 -113.5C-26 -115.5 -14 -113.5 -2 -114.5C12 -116 26 -113 38 -113.5C45 -113 48.5 -109 47.5 -100C47 -95.5 41.5 -95.5 41 -100C40.5 -103.5 36.5 -104 34 -103C28 -101 22 -104.5 15 -104C8 -103.5 4 -101.5 -3 -103C-10 -104.5 -16 -104.5 -22 -103C-27 -102 -31 -104.5 -34 -103C-36 -102 -35.5 -96 -38 -93.5C-40 -91.5 -42.5 -93 -43 -96C-43.5 -98.5 -47 -97 -47.5 -100z" fill="#a9474a" opacity=".35" transform="translate(0 1.8)"/>
+              <path d="M-47.5 -100C-48.5 -109 -45 -113 -38 -113.5C-26 -115.5 -14 -113.5 -2 -114.5C12 -116 26 -113 38 -113.5C45 -113 48.5 -109 47.5 -100C47 -95.5 41.5 -95.5 41 -100C40.5 -103.5 36.5 -104 34 -103C28 -101 22 -104.5 15 -104C8 -103.5 4 -101.5 -3 -103C-10 -104.5 -16 -104.5 -22 -103C-27 -102 -31 -104.5 -34 -103C-36 -102 -35.5 -96 -38 -93.5C-40 -91.5 -42.5 -93 -43 -96C-43.5 -98.5 -47 -97 -47.5 -100z" fill="#f4fbf8"/>
               <text y="-81" fill="#0b3a49">${year}</text>
             </g>`;
           // Round snowman with a bobble hat, scarf and mittens; it waddles because it has no legs
@@ -1220,13 +1265,16 @@
               el.classList.toggle('lit', left < hour * 3600 && hour !== awaited);
             });
           }
-          // Look around the edge of the gate, then again after a random 2 to 5 minutes
+          // Look around the edge of the gate, for 5 seconds, every 30 to 45 seconds
           function peek() {
+            // Some browsers draw the figure only the first time, so every look gets a fresh copy
+            const figure = svg.querySelector('.peek').parentNode;
+            figure.replaceWith(figure.cloneNode(true));
             svg.classList.add('peeking');
             exit = setTimeout(() => {
               svg.classList.remove('peeking');
-              exit = setTimeout(peek, (2 + 3 * Math.random()) * 60000);
-            }, 9000);
+              exit = setTimeout(peek, 25000 + 15000 * Math.random());
+            }, 5000);
           }
           addEventListener('resize', draw);
           return {
@@ -1236,6 +1284,11 @@
               if (!lamp) return null;
               awaited = hour;
               return lamp.querySelector('.fire');
+            },
+            // Height on the screen of the snow in front of the path, at x pixels from the left
+            snowAt(x) {
+              const b = svg.getBoundingClientRect();
+              return b.top + ((ground((x / b.width) * width) + 20) * b.height) / 150;
             },
             flameArrived() {
               awaited = 0;
