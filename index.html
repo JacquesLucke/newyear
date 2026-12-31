@@ -149,9 +149,6 @@
       .peek-hand {
         animation: hold 5s ease-in-out both;
       }
-      .peek .eyes {
-        animation: look 5s ease-in-out both;
-      }
       @keyframes peek {
         0%,
         100% {
@@ -176,22 +173,6 @@
         12%,
         88% {
           opacity: 1;
-        }
-      }
-      @keyframes look {
-        0%,
-        44%,
-        76%,
-        100% {
-          transform: none;
-        }
-        50%,
-        58% {
-          transform: translateX(-4px);
-        }
-        64%,
-        71% {
-          transform: translateX(2px);
         }
       }
       @keyframes leave {
@@ -1201,7 +1182,7 @@
               <path d="M-11 -30Q0 -24 12 -30" fill="none" stroke="#6c5bb0" stroke-width="6" stroke-linecap="round"/>
               <path d="M-8 -28L-12 -17" stroke="#8d7bd6" stroke-width="6" stroke-linecap="round"/>`;
           const face = `<g class="face">
-              <g class="eyes"><circle cx="1" cy="-43" r="1.8" fill="#1d3f49"/><circle cx="10" cy="-43" r="1.8" fill="#1d3f49"/></g>
+              <circle cx="1" cy="-43" r="1.8" fill="#1d3f49"/><circle cx="10" cy="-43" r="1.8" fill="#1d3f49"/>
               <circle cx="-3" cy="-37.500" r="2.500" fill="#ffb3a6"/>
               <path d="M2 -36Q6 -31.500 10 -36" fill="none" stroke="#1d3f49" stroke-width="1.6" stroke-linecap="round"/>
               <circle cx="6.500" cy="-39.500" r="2.200" fill="#ff9d3b"/>
