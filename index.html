@@ -548,7 +548,7 @@
         color: var(--s);
       }
 
-      /* ---------- Start time and fullscreen button (hidden in fullscreen) ---------- */
+      /* ---------- Start time, language and fullscreen button (hidden in fullscreen) ---------- */
       #tools {
         position: fixed;
         right: 12px;
@@ -594,6 +594,36 @@
       #tools label:focus-within {
         outline: 3px solid var(--m);
         outline-offset: 3px;
+      }
+      #tools #language {
+        gap: 2px;
+        padding: 0 5px;
+        background: #1f727a;
+        color: var(--ink);
+      }
+      #language span {
+        padding: 7px 9px;
+        border-radius: 17px;
+      }
+      :root[lang='de'] #language [lang='de'],
+      :root[lang='en'] #language [lang='en'] {
+        background: var(--ink);
+        color: #0b3a49;
+      }
+      @media (max-width: 480px) {
+        #tools {
+          gap: 5px;
+        }
+        #tools label,
+        #tools #full {
+          padding-inline: 11px;
+        }
+      }
+      /* On narrow screens the days line moves below the buttons */
+      @media (max-width: 1100px) {
+        :root:not(:fullscreen) #days {
+          margin-top: max(0px, 64px - 2.5vh);
+        }
       }
       :fullscreen #tools,
       .party #tools label {
@@ -692,16 +722,20 @@
     </main>
 
     <main id="party" hidden>
-      <h2>Frohes neues Jahr!</h2>
+      <h2 data-text="wish">Frohes neues Jahr!</h2>
       <p id="year"></p>
     </main>
 
     <div id="tools">
       <label>
-        Start
+        <span data-text="start">Start</span>
         <select id="start"></select>
       </label>
-      <button id="full" type="button">Vollbild</button>
+      <button id="language" type="button">
+        <span lang="de">DE</span>
+        <span lang="en">EN</span>
+      </button>
+      <button id="full" type="button" data-text="full">Vollbild</button>
     </div>
 
     <script>
@@ -744,6 +778,53 @@
         addEventListener('hashchange', () => {
           if (location.hash !== ownHash) location.reload();
         });
+
+        /* ---------- Language: German or English, kept in this browser ---------- */
+        const texts = {
+          de: {
+            title: 'Silvester-Countdown',
+            wish: 'Frohes neues Jahr!',
+            start: 'Start',
+            full: 'Vollbild',
+            change: 'Sprache: Deutsch. Zu Englisch wechseln',
+            count: 'Countdown bis Neujahr',
+            H: 'Stunden',
+            M: 'Minuten',
+            S: 'Sekunden',
+            hour: (h) => `${h} Uhr`,
+            days: (n) => (n === 1 ? 'und noch 1 Tag' : `und noch ${n} Tage`),
+          },
+          en: {
+            title: "New Year's Eve Countdown",
+            wish: 'Happy New Year!',
+            start: 'Start',
+            full: 'Full screen',
+            change: 'Language: English. Switch to German',
+            count: 'Countdown to New Year',
+            H: 'Hours',
+            M: 'Minutes',
+            S: 'Seconds',
+            hour: (h) => `${h}:00`,
+            days: (n) => (n === 1 ? 'and 1 more day' : `and ${n} more days`),
+          },
+        };
+        let text = texts.de;
+        function setLanguage(language) {
+          text = texts[language];
+          document.documentElement.lang = language;
+          document.title = text.title;
+          document.querySelectorAll('[data-text]').forEach((el) => (el.textContent = text[el.dataset.text]));
+          ['count', 'H', 'M', 'S'].forEach((id) => $('#' + id).setAttribute('aria-label', text[id]));
+          $('#language').setAttribute('aria-label', text.change);
+          [...$('#start').options].forEach((option) => (option.textContent = text.hour(option.value)));
+        }
+        const savedLanguage = () => {
+          try {
+            return localStorage.getItem('language') === 'en' ? 'en' : 'de';
+          } catch {
+            return 'de'; // storage blocked: always begin in German
+          }
+        };
 
         /* ---------- Pictures: always exactly as many as the number ---------- */
         const hand = '<use class="left" href="#hand" width="40" height="40"/>';
@@ -928,7 +1009,7 @@
           const left = Math.ceil(ms / 1000);
           const days = Math.floor(left / 86400);
           $('#days').hidden = !days;
-          $('#days').textContent = days === 1 ? 'und noch 1 Tag' : `und noch ${days} Tage`;
+          $('#days').textContent = text.days(days);
           // wait a few seconds so the last bread / last balloon can still be seen
           const phase = left <= 10 ? 'ten' : left < 57 ? 'sec' : left < 3596 ? 'min' : 'all';
           const old = document.body.dataset.phase;
@@ -1220,7 +1301,7 @@
           };
         })();
 
-        /* ---------- Keep the screen awake, start picker, fullscreen ---------- */
+        /* ---------- Keep the screen awake, start picker, language, fullscreen ---------- */
         let lock;
         async function awake() {
           if (document.visibilityState !== 'visible' || (lock && !lock.released)) return;
@@ -1237,11 +1318,21 @@
         addEventListener('pointerdown', awake);
         awake();
 
-        $('#start').innerHTML = Array.from(
-          { length: 24 },
-          (_, h) => `<option value="${h}">${h} Uhr</option>`,
-        ).join('');
+        $('#start').innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}"></option>`).join(
+          '',
+        );
         $('#start').value = startHour;
+        setLanguage(savedLanguage());
+        $('#language').onclick = () => {
+          const language = document.documentElement.lang === 'de' ? 'en' : 'de';
+          setLanguage(language);
+          try {
+            localStorage.setItem('language', language);
+          } catch {
+            /* storage blocked: the choice lasts until the page is reloaded */
+          }
+          tick();
+        };
         $('#start').onchange = (e) => {
           saveStart(Number(e.target.value));
           path.startAt(Number(e.target.value));
