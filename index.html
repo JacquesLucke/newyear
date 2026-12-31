@@ -6,7 +6,7 @@
     <title>Silvester-Countdown</title>
     <meta
       name="claude:search"
-      content="A German New Year's Eve countdown for children, made to run full screen on a tablet or laptop. Big digits show hours, minutes and seconds, and the same number of bread ovens, balloons and clapping hands appears below each one. Along the bottom, a child with a lantern walks a snowy path past hourly lamps to a gate with the new year, with fireworks at midnight. Also: Silvester countdown, New Year timer."
+      content="A German New Year's Eve countdown for children, made to run full screen on a tablet or laptop. Big digits show hours, minutes and seconds, and the same number of bread ovens, balloons and clapping hands appears below each one. Along the bottom, a snowman with a lantern waddles a snowy path past hourly lamps to a gate with the new year, with fireworks at midnight. Also: Silvester countdown, New Year timer."
     />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -86,17 +86,11 @@
       .lamp.lit .bulb {
         fill: #ffd257;
       }
-      #kid {
+      #snowman {
         transition: transform 1s linear;
       }
-      #kid .leg {
-        transform-origin: 0 -19px;
-      }
-      #kid.walk .leg {
-        animation: step 0.5s ease-in-out infinite alternate;
-      }
-      #kid.walk .leg.back {
-        animation-direction: alternate-reverse;
+      #snowman.walk .body {
+        animation: waddle 0.6s ease-in-out infinite alternate;
       }
       #path .door {
         transform-box: fill-box;
@@ -108,22 +102,61 @@
       .party #path .door {
         transform: scaleX(0.12);
       }
-      #kid .cheer,
-      .party #kid .carry {
+      #snowman .cheer,
+      .party #snowman .carry {
         display: none;
       }
-      .party #kid .cheer {
+      .party #snowman .cheer {
         display: inline;
       }
-      .party #kid .body {
-        animation: hop 1.8s ease-out infinite;
+      .party #snowman .body {
+        animation: hop 1s ease-out infinite;
       }
-      @keyframes step {
+      #snowman .back,
+      .leaving #snowman .face,
+      .party .leaving #snowman .cheer,
+      .gone #snowman {
+        display: none;
+      }
+      .leaving #snowman .back {
+        display: inline;
+      }
+      .party .leaving #snowman .body {
+        animation:
+          leave 5s ease-in-out forwards,
+          sway 0.5s ease-in-out infinite alternate;
+      }
+      @keyframes leave {
+        0%,
+        12% {
+          opacity: 1;
+          transform: none;
+        }
+        80% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(-9px) scale(0.5);
+        }
+      }
+      @keyframes sway {
         from {
-          transform: rotate(-24deg);
+          rotate: -5deg;
         }
         to {
-          transform: rotate(24deg);
+          rotate: 5deg;
+        }
+      }
+      @keyframes waddle {
+        from {
+          transform: rotate(-7deg);
+        }
+        50% {
+          transform: translateY(-3px);
+        }
+        to {
+          transform: rotate(7deg);
         }
       }
       @keyframes hop {
@@ -260,7 +293,11 @@
         z-index: 3;
         overflow: visible;
         pointer-events: none;
-        animation: fly 3s ease-in forwards;
+        animation:
+          rise 3s ease-in forwards,
+          grow 0.5s ease-out forwards,
+          swing 0.8s -0.4s ease-in-out infinite alternate,
+          fade 0.7s 2.3s forwards;
       }
 
       /* ---------- Hour: oven opens, bread comes out ---------- */
@@ -373,24 +410,30 @@
         }
       }
 
-      @keyframes fly {
-        0% {
-          opacity: 1;
-          transform: none;
+      /* The rise is a single movement, so the balloon never slows down on the way */
+      @keyframes rise {
+        to {
+          transform: translateY(-80vh);
         }
-        15% {
-          transform: translateY(0) scale(1.25);
+      }
+      @keyframes swing {
+        from {
+          translate: -5px;
+          rotate: -5deg;
         }
-        45% {
-          transform: translate(8px, -18vh) scale(1.3) rotate(5deg);
+        to {
+          translate: 5px;
+          rotate: 5deg;
         }
-        75% {
-          opacity: 1;
-          transform: translate(-6px, -48vh) scale(1.3) rotate(-5deg);
+      }
+      @keyframes grow {
+        to {
+          scale: 1.3;
         }
-        100% {
+      }
+      @keyframes fade {
+        to {
           opacity: 0;
-          transform: translate(4px, -80vh) scale(1.3);
         }
       }
 
@@ -726,7 +769,7 @@
           const copy = cell.cloneNode(true);
           copy.setAttribute('class', 'flyer');
           copy.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
-          copy.onanimationend = () => copy.remove();
+          copy.onanimationend = (e) => e.animationName === 'rise' && copy.remove();
           document.body.append(copy);
         }
 
@@ -873,6 +916,7 @@
             if (!$('#year').textContent)
               $('#year').innerHTML = [...String(t.getFullYear())].map((c) => `<span>${c}</span>`).join('');
             path.show(0, t.getFullYear());
+            path.celebrate();
             fireworks.start();
             timer = setTimeout(tick, 60000);
             return;
@@ -1026,6 +1070,7 @@
           let left = Infinity;
           let year = '';
           let resting;
+          let exit; // timer for the snowman's way through the gate
           const gate = () => width - 70;
           const ground = (x) => 119 + 5 * Math.sin((x / width) * 9);
           const place = (sec) => {
@@ -1068,28 +1113,40 @@
               <path d="M-49 -106Q-46 -114 -38 -113H38Q46 -114 49 -106Q36 -101 24 -105T0 -104T-24 -105T-49 -106z" fill="#f4fbf8"/>
               <text y="-81" fill="#0b3a49">${year}</text>
             </g>`;
-          const kid = `<g id="kid"><g class="body">
-              <g class="leg back"><path d="M0 -19V-4" stroke="#1d3f49" stroke-width="6.5"/><path d="M-1 -2.5H5" stroke="#5a1f22" stroke-width="5" stroke-linecap="round"/></g>
-              <g class="leg"><path d="M0 -19V-4" stroke="#2a5561" stroke-width="6.5"/><path d="M-1 -2.5H5" stroke="#7a2f2c" stroke-width="5" stroke-linecap="round"/></g>
-              <path d="M-12 -14L-8 -37Q0 -43 8 -37L12 -14Q0 -10 -12 -14z" fill="#ff7f6b"/>
+          // Round snowman with a bobble hat, scarf, mittens and a lantern; it waddles because it has no legs
+          const snowman = `<g id="snowman"><g class="body">
+              <ellipse cy="-15" rx="19" ry="16.5" fill="#fff" stroke="#8fbcc6" stroke-width="1.5"/>
+              <path d="M-17 -10Q-12 1 0 0.700Q12 1 17 -10Q9 -4 0 -4T-17 -10z" fill="#cfe6ea"/>
+              <path d="M-9 -26L-15 -8" stroke="#6c5bb0" stroke-width="5" stroke-linecap="round" class="carry"/>
+              <circle cx="-15.500" cy="-7" r="4" fill="#ffd257" class="carry"/>
+              <g class="back" stroke-linecap="round">
+                <path d="M-14 -25L-20 -11M14 -25L20 -11" stroke="#6c5bb0" stroke-width="5"/>
+                <circle cx="-20.500" cy="-10" r="4" fill="#ffd257"/><circle cx="20.500" cy="-10" r="4" fill="#ffd257"/>
+                <path d="M12 -43L20 -39.500L12 -37z" fill="#ff9d3b"/>
+              </g>
+              <circle cy="-42" r="14.500" fill="#fff" stroke="#8fbcc6" stroke-width="1.5"/>
+              <path d="M-11 -30Q0 -24 12 -30" fill="none" stroke="#6c5bb0" stroke-width="6" stroke-linecap="round"/>
+              <path d="M-8 -28L-12 -17" stroke="#8d7bd6" stroke-width="6" stroke-linecap="round"/>
               <g class="carry" stroke-linecap="round">
-                <circle cx="18" cy="-19" r="13" fill="#ffd257" opacity=".3"/>
-                <path d="M18 -30V-24" stroke="#0b3a49" stroke-width="1.5"/>
-                <path d="M13.500 -24H22.500L21 -13H15z" fill="#ffd257"/>
-                <path d="M2 -33L15 -30" stroke="#d9503f" stroke-width="6"/>
-                <circle cx="17" cy="-30" r="3.5" fill="#8be9f0"/>
+                <circle cx="27" cy="-13" r="14" fill="#ffd257" opacity=".3"/>
+                <path d="M27 -25V-19" stroke="#0b3a49" stroke-width="1.5"/>
+                <path d="M22 -19H32L30.500 -7H23.500z" fill="#ffd257" stroke="#0b3a49" stroke-width="1.2"/>
+                <path d="M12 -24L24 -25" stroke="#6c5bb0" stroke-width="5"/>
+                <circle cx="26" cy="-25" r="4" fill="#ffd257"/>
               </g>
               <g class="cheer" stroke-linecap="round">
-                <path d="M-7 -34L-17 -50M7 -34L17 -50" stroke="#d9503f" stroke-width="6"/>
-                <circle cx="-18" cy="-52" r="3.5" fill="#8be9f0"/><circle cx="18" cy="-52" r="3.5" fill="#8be9f0"/>
+                <path d="M-14 -24L-26 -40M14 -24L26 -40" stroke="#6c5bb0" stroke-width="5"/>
+                <circle cx="-27" cy="-42" r="4" fill="#ffd257"/><circle cx="27" cy="-42" r="4" fill="#ffd257"/>
               </g>
-              <circle cy="-48" r="10" fill="#f2c39b"/>
-              <circle cx="4.5" cy="-48" r="1.4" fill="#1d3f49"/>
-              <path d="M3 -43.5Q6 -42 7.5 -44.5" fill="none" stroke="#1d3f49" stroke-width="1.3" stroke-linecap="round"/>
-              <path d="M-10.5 -51Q-10 -62 0 -62T10.500 -51z" fill="#ffd257"/>
-              <path d="M-10 -51.5H10" stroke="#f4fbf8" stroke-width="4" stroke-linecap="round"/>
-              <circle cy="-63" r="4" fill="#f4fbf8"/>
-              <path d="M-7 -38.5H7M-6 -38L-12 -29" stroke="#8be9f0" stroke-width="4.5" stroke-linecap="round"/>
+              <g class="face">
+              <circle cx="1" cy="-43" r="1.8" fill="#1d3f49"/><circle cx="10" cy="-43" r="1.8" fill="#1d3f49"/>
+              <circle cx="-3" cy="-37.500" r="2.500" fill="#ffb3a6"/>
+              <path d="M2 -36Q6 -31.500 10 -36" fill="none" stroke="#1d3f49" stroke-width="1.6" stroke-linecap="round"/>
+              <circle cx="6.500" cy="-39.500" r="2.200" fill="#ff9d3b"/>
+              </g>
+              <path d="M-14 -48Q-13 -66 0 -66T14 -48z" fill="#ff7f6b"/>
+              <path d="M-14 -48.500Q0 -53 14 -48.500" fill="none" stroke="#8be9f0" stroke-width="5.500" stroke-linecap="round"/>
+              <circle cy="-67" r="5" fill="#8be9f0"/>
             </g></g>`;
 
           // The drawing is always 150 units high and as wide as the screen needs
@@ -1114,12 +1171,12 @@
               `<path d="M${curve(9)}" fill="none" stroke="#a5cdd2" stroke-width="11"/>` +
               Array.from({ length: hours - 1 }, (_, i) => lamp(i + 1)).join('') +
               arch() +
-              kid;
+              snowman;
             update();
           }
           function update() {
             const x = place(left);
-            $('#kid').style.transform = `translate(${x}px, ${ground(x) + 9}px)`;
+            $('#snowman').style.transform = `translate(${x}px, ${ground(x) + 9}px)`;
             svg.querySelectorAll('.lamp').forEach((el, i) => {
               el.classList.toggle('lit', left <= (hours - 1 - i) * 3600);
             });
@@ -1130,8 +1187,21 @@
               hours = 24 - hour;
               draw();
             },
+            // Jump for ten seconds, then turn around, walk through the gate and disappear
+            celebrate() {
+              if (exit) return;
+              exit = setTimeout(() => {
+                svg.classList.add('leaving');
+                exit = setTimeout(() => svg.classList.add('gone'), 5000);
+              }, 10000);
+            },
             show(seconds, newYear) {
-              const steps = seconds <= 10 ? seconds > 0 : seconds % 60 === 0; // a few steps every minute
+              if (seconds) {
+                clearTimeout(exit);
+                exit = undefined;
+                svg.classList.remove('leaving', 'gone');
+              }
+              const steps = seconds <= 10 ? seconds > 0 : seconds % 60 === 0; // a short waddle every minute
               left = seconds;
               if (year !== newYear) {
                 year = newYear;
@@ -1139,12 +1209,12 @@
               }
               update();
               if (steps) {
-                $('#kid').classList.add('walk');
+                $('#snowman').classList.add('walk');
                 clearTimeout(resting);
-                resting = setTimeout(() => $('#kid').classList.remove('walk'), 2000);
+                resting = setTimeout(() => $('#snowman').classList.remove('walk'), 2000);
               } else if (!seconds) {
                 clearTimeout(resting);
-                resting = setTimeout(() => $('#kid').classList.remove('walk'), 900);
+                resting = setTimeout(() => $('#snowman').classList.remove('walk'), 900);
               }
             },
           };
